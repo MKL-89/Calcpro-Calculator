@@ -5,7 +5,7 @@ import android.animation.ObjectAnimator;
 import android.content.SharedPreferences;
 import android.os.Bundle;
 import android.view.animation.OvershootInterpolator;
-import android.widget.EditText;
+import android.widget.Button;
 import android.widget.TextView;
 import android.widget.Toast;
 
@@ -18,9 +18,13 @@ import java.util.Locale;
 
 public class MainActivity extends AppCompatActivity {
 
-    private EditText number1, number2;
     private TextView resultDisplay, expressionText, historyText;
     private SharedPreferences prefs;
+
+    private String currentExpression = "";
+    private String lastOperator = "";
+    private double firstOperand = Double.NaN;
+    private boolean isResultDisplayed = false;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -35,8 +39,6 @@ public class MainActivity extends AppCompatActivity {
 
         setContentView(R.layout.activity_main);
 
-        number1        = findViewById(R.id.number1);
-        number2        = findViewById(R.id.number2);
         resultDisplay  = findViewById(R.id.resultDisplay);
         expressionText = findViewById(R.id.expressionText);
         historyText    = findViewById(R.id.historyText);
@@ -56,125 +58,139 @@ public class MainActivity extends AppCompatActivity {
             );
         });
 
-        findViewById(R.id.btnAdd).setOnClickListener(v -> calculate("+"));
-        findViewById(R.id.btnSubtract).setOnClickListener(v -> calculate("-"));
-        findViewById(R.id.btnMultiply).setOnClickListener(v -> calculate("*"));
-        findViewById(R.id.btnDivide).setOnClickListener(v -> calculate("/"));
-        findViewById(R.id.btnSqrt).setOnClickListener(v -> scientific("sqrt"));
-        findViewById(R.id.btnPercent).setOnClickListener(v -> scientific("percent"));
-        findViewById(R.id.btnSquare).setOnClickListener(v -> scientific("square"));
+        // Number buttons
+        int[] numIds = {R.id.btn0, R.id.btn1, R.id.btn2, R.id.btn3, R.id.btn4, 
+                        R.id.btn5, R.id.btn6, R.id.btn7, R.id.btn8, R.id.btn9};
+        for (int id : numIds) {
+            findViewById(id).setOnClickListener(v -> onNumberClick(((Button) v).getText().toString()));
+        }
+
+        findViewById(R.id.btnDot).setOnClickListener(v -> onNumberClick("."));
+
+        // Operators
+        findViewById(R.id.btnAdd).setOnClickListener(v -> onOperatorClick("+"));
+        findViewById(R.id.btnSubtract).setOnClickListener(v -> onOperatorClick("-"));
+        findViewById(R.id.btnMultiply).setOnClickListener(v -> onOperatorClick("*"));
+        findViewById(R.id.btnDivide).setOnClickListener(v -> onOperatorClick("/"));
+
+        // Special
+        findViewById(R.id.btnSqrt).setOnClickListener(v -> onScientificClick("sqrt"));
+        findViewById(R.id.btnPercent).setOnClickListener(v -> onScientificClick("percent"));
+        findViewById(R.id.btnSquare).setOnClickListener(v -> onScientificClick("square"));
+        
+        findViewById(R.id.btnEqual).setOnClickListener(v -> calculateResult());
         findViewById(R.id.btnClear).setOnClickListener(v -> clearAll());
         findViewById(R.id.btnClearHistory).setOnClickListener(v -> clearHistory());
     }
 
-    private void calculate(String op) {
-        String s1 = number1.getText().toString().trim();
-        String s2 = number2.getText().toString().trim();
-
-        if (s1.isEmpty() || s2.isEmpty()) {
-            showError(getString(R.string.err_enter_numbers));
-            return;
+    private void onNumberClick(String num) {
+        if (isResultDisplayed) {
+            currentExpression = "";
+            isResultDisplayed = false;
         }
-
-        double n1, n2;
-        try {
-            n1 = Double.parseDouble(s1);
-            n2 = Double.parseDouble(s2);
-        } catch (NumberFormatException e) {
-            showError(getString(R.string.err_invalid_number));
-            return;
-        }
-
-        double result;
-        String symbol;
-
-        switch (op) {
-            case "+":
-                result = n1 + n2;
-                symbol = "+";
-                break;
-            case "-":
-                result = n1 - n2;
-                symbol = "−";
-                break;
-            case "*":
-                result = n1 * n2;
-                symbol = "×";
-                break;
-            case "/":
-                if (n2 == 0) {
-                    showError(getString(R.string.err_divide_zero));
-                    animateError();
-                    return;
-                }
-                result = n1 / n2;
-                symbol = "÷";
-                break;
-            default:
-                return;
-        }
-
-        displayResult(fmt(n1) + " " + symbol + " " + fmt(n2), result);
+        
+        if (num.equals(".") && currentExpression.endsWith(".")) return;
+        
+        currentExpression += num;
+        expressionText.setText(currentExpression);
     }
 
-    private void scientific(String op) {
-        String s1 = number1.getText().toString().trim();
-
-        if (s1.isEmpty()) {
-            showError(getString(R.string.err_enter_number));
-            return;
+    private void onOperatorClick(String op) {
+        if (currentExpression.isEmpty()) return;
+        
+        if (!lastOperator.isEmpty()) {
+            calculateResult();
         }
+        
+        firstOperand = Double.parseDouble(currentExpression);
+        lastOperator = op;
+        currentExpression += " " + getSymbol(op) + " ";
+        expressionText.setText(currentExpression);
+        currentExpression = ""; // Clear current so next numbers start fresh
+    }
 
-        double n1;
+    private void onScientificClick(String op) {
+        String input = currentExpression.isEmpty() ? resultDisplay.getText().toString() : currentExpression;
+        if (input.isEmpty() || input.equals("0")) return;
+
+        double val;
         try {
-            n1 = Double.parseDouble(s1);
-        } catch (NumberFormatException e) {
-            showError(getString(R.string.err_invalid_number));
-            return;
-        }
+            val = Double.parseDouble(input);
+        } catch (NumberFormatException e) { return; }
 
         double result;
         String expr;
 
         switch (op) {
             case "sqrt":
-                if (n1 < 0) {
+                if (val < 0) {
                     showError(getString(R.string.err_sqrt_negative));
                     return;
                 }
-                result = Math.sqrt(n1);
-                expr = "sqrt(" + fmt(n1) + ")";
+                result = Math.sqrt(val);
+                expr = "sqrt(" + fmt(val) + ")";
                 break;
             case "percent":
-                result = n1 / 100.0;
-                expr = fmt(n1) + "%";
+                result = val / 100.0;
+                expr = fmt(val) + "%";
                 break;
             case "square":
-                result = n1 * n1;
-                expr = fmt(n1) + "^2";
+                result = val * val;
+                expr = fmt(val) + "²";
                 break;
-            default:
-                return;
+            default: return;
         }
 
-        displayResult(expr, result);
+        displayFinalResult(expr, result);
     }
 
-    private void displayResult(String expr, double result) {
-        String res;
-        if (result == Math.floor(result) && !Double.isInfinite(result)
-                && Math.abs(result) < 1e15) {
-            res = String.valueOf((long) result);
-        } else {
-            res = String.format(Locale.getDefault(), "%.8f", result)
-                    .replaceAll("0+$", "")
-                    .replaceAll("\\.$", "");
+    private void calculateResult() {
+        if (Double.isNaN(firstOperand) || lastOperator.isEmpty() || currentExpression.isEmpty()) return;
+
+        double secondOperand = Double.parseDouble(currentExpression);
+        double result = 0;
+        
+        switch (lastOperator) {
+            case "+": result = firstOperand + secondOperand; break;
+            case "-": result = firstOperand - secondOperand; break;
+            case "*": result = firstOperand * secondOperand; break;
+            case "/":
+                if (secondOperand == 0) {
+                    showError(getString(R.string.err_divide_zero));
+                    animateError();
+                    return;
+                }
+                result = firstOperand / secondOperand;
+                break;
         }
 
-        expressionText.setText(getString(R.string.expression_equals, expr));
+        String fullExpr = fmt(firstOperand) + " " + getSymbol(lastOperator) + " " + fmt(secondOperand);
+        displayFinalResult(fullExpr, result);
+        
+        firstOperand = Double.NaN;
+        lastOperator = "";
+    }
+
+    private void displayFinalResult(String expr, double result) {
+        String res = fmt(result);
         resultDisplay.setText(res);
+        expressionText.setText(getString(R.string.expression_equals, expr));
+        
         animateResult();
         addHistory(getString(R.string.history_entry_format, expr, res));
+        
+        currentExpression = res;
+        isResultDisplayed = true;
+    }
+
+    private String getSymbol(String op) {
+        switch (op) {
+            case "+": return "+";
+            case "-": return "−";
+            case "*": return "×";
+            case "/": return "÷";
+            default: return op;
+        }
     }
 
     private void addHistory(String entry) {
@@ -202,8 +218,11 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void clearAll() {
-        number1.setText("");
-        number2.setText("");
+        currentExpression = "";
+        lastOperator = "";
+        firstOperand = Double.NaN;
+        isResultDisplayed = false;
+        
         resultDisplay.setText("0");
         expressionText.setText("");
 
@@ -248,10 +267,11 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private String fmt(double v) {
+        if (Double.isNaN(v)) return "0";
         if (v == Math.floor(v) && !Double.isInfinite(v) && Math.abs(v) < 1e15) {
             return String.valueOf((long) v);
         }
-        return String.format(Locale.getDefault(), "%.4f", v)
+        return String.format(Locale.getDefault(), "%.8f", v)
                 .replaceAll("0+$", "")
                 .replaceAll("\\.$", "");
     }

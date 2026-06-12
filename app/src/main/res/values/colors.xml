@@ -14,9 +14,11 @@
     <color name="btn_orange">#F59E0B</color>
     <color name="btn_purple">#8B5CF6</color>
     <color name="btn_teal">#0D9488</color>
-    <color name="btn_pink">#DB2777</color>
-    <color name="btn_indigo">#6366F1</color>
-    <color name="btn_green">#10B981</color>
-    <color name="btn_red">#EF4444</color>
+    <color name="btn_teal_dark">#0F766E</color>
     <color name="btn_gray">#475569</color>
+    <color name="btn_gray_dark">#334155</color>
+    <color name="btn_accent">#38BDF8</color>
+    <color name="btn_accent_dark">#0284C7</color>
+    <color name="btn_red">#EF4444</color>
+    <color name="btn_red_dark">#B91C1C</color>
 </resources>
