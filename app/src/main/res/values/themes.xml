@@ -2,13 +2,13 @@
 <resources>
     <style name="Theme.CalcPro" parent="Theme.Material3.DayNight.NoActionBar">
         <!-- Primary brand color. -->
-        <item name="colorPrimary">@color/btn_teal</item>
+        <item name="colorPrimary">@color/btn_operator</item>
         <item name="colorOnPrimary">@color/white</item>
-        <item name="colorPrimaryContainer">@color/btn_teal</item>
+        <item name="colorPrimaryContainer">@color/btn_operator</item>
         <item name="colorOnPrimaryContainer">@color/white</item>
 
         <!-- Secondary brand color. -->
-        <item name="colorSecondary">@color/btn_purple</item>
+        <item name="colorSecondary">@color/btn_scientific</item>
         <item name="colorOnSecondary">@color/white</item>
 
         <!-- Status bar color. -->

@@ -32,4 +32,23 @@
     <string name="err_sqrt_negative">Cannot sqrt a negative number</string>
     <string name="history_cleared">History cleared</string>
     <string name="history_entry_format">%1$s = %2$s</string>
+    <string name="sin">sin</string>
+    <string name="cos">cos</string>
+    <string name="tan">tan</string>
+    <string name="log">log</string>
+    <string name="backspace">⌫</string>
+    <string name="voice_input">Voice Input</string>
+    <string name="btn_0">0</string>
+    <string name="btn_1">1</string>
+    <string name="btn_2">2</string>
+    <string name="btn_3">3</string>
+    <string name="btn_4">4</string>
+    <string name="btn_5">5</string>
+    <string name="btn_6">6</string>
+    <string name="btn_7">7</string>
+    <string name="btn_8">8</string>
+    <string name="btn_9">9</string>
+    <string name="btn_dot">.</string>
+    <string name="btn_equal">=</string>
+    <string name="btn_clear">C</string>
 </resources>

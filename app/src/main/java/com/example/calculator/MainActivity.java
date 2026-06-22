@@ -5,9 +5,22 @@ import android.animation.ObjectAnimator;
 import android.content.SharedPreferences;
 import android.os.Bundle;
 import android.view.animation.OvershootInterpolator;
+import android.content.Context;
+import android.os.Vibrator;
+import android.view.HapticFeedbackConstants;
+import android.view.View;
+import android.widget.GridLayout;
+import android.widget.ImageButton;
 import android.widget.Button;
 import android.widget.TextView;
 import android.widget.Toast;
+import android.content.ClipboardManager;
+import android.content.ClipData;
+import android.content.Intent;
+import android.speech.RecognizerIntent;
+import androidx.activity.result.ActivityResultLauncher;
+import androidx.activity.result.contract.ActivityResultContracts;
+import java.util.ArrayList;
 
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.appcompat.app.AppCompatDelegate;
@@ -20,6 +33,18 @@ public class MainActivity extends AppCompatActivity {
 
     private TextView resultDisplay, expressionText, historyText;
     private SharedPreferences prefs;
+
+    private final ActivityResultLauncher<Intent> voiceLauncher = registerForActivityResult(
+            new ActivityResultContracts.StartActivityForResult(),
+            result -> {
+                if (result.getResultCode() == RESULT_OK && result.getData() != null) {
+                    ArrayList<String> matches = result.getData().getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS);
+                    if (matches != null && !matches.isEmpty()) {
+                        processVoiceInput(matches.get(0));
+                    }
+                }
+            }
+    );
 
     private String currentExpression = "";
     private String lastOperator = "";
@@ -58,6 +83,8 @@ public class MainActivity extends AppCompatActivity {
             );
         });
 
+        findViewById(R.id.btnVoice).setOnClickListener(v -> startVoiceInput());
+
         // Number buttons
         int[] numIds = {R.id.btn0, R.id.btn1, R.id.btn2, R.id.btn3, R.id.btn4, 
                         R.id.btn5, R.id.btn6, R.id.btn7, R.id.btn8, R.id.btn9};
@@ -77,13 +104,42 @@ public class MainActivity extends AppCompatActivity {
         findViewById(R.id.btnSqrt).setOnClickListener(v -> onScientificClick("sqrt"));
         findViewById(R.id.btnPercent).setOnClickListener(v -> onScientificClick("percent"));
         findViewById(R.id.btnSquare).setOnClickListener(v -> onScientificClick("square"));
+        findViewById(R.id.btnSin).setOnClickListener(v -> onScientificClick("sin"));
+        findViewById(R.id.btnCos).setOnClickListener(v -> onScientificClick("cos"));
+        findViewById(R.id.btnTan).setOnClickListener(v -> onScientificClick("tan"));
+        findViewById(R.id.btnLog).setOnClickListener(v -> onScientificClick("log"));
         
         findViewById(R.id.btnEqual).setOnClickListener(v -> calculateResult());
         findViewById(R.id.btnClear).setOnClickListener(v -> clearAll());
         findViewById(R.id.btnClearHistory).setOnClickListener(v -> clearHistory());
+        
+        findViewById(R.id.btnBackspace).setOnClickListener(v -> onBackspaceClick());
+        
+        resultDisplay.setOnClickListener(v -> copyToClipboard());
+
+        animateButtonsIn();
+    }
+
+    private void animateButtonsIn() {
+        GridLayout grid = findViewById(R.id.buttonsGrid);
+        for (int i = 0; i < grid.getChildCount(); i++) {
+            View v = grid.getChildAt(i);
+            v.setScaleX(0f);
+            v.setScaleY(0f);
+            v.setAlpha(0f);
+            v.animate()
+                    .scaleX(1f)
+                    .scaleY(1f)
+                    .alpha(1f)
+                    .setDuration(400)
+                    .setStartDelay(i * 15L)
+                    .setInterpolator(new OvershootInterpolator())
+                    .start();
+        }
     }
 
     private void onNumberClick(String num) {
+        vibrate();
         if (isResultDisplayed) {
             currentExpression = "";
             isResultDisplayed = false;
@@ -96,6 +152,7 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void onOperatorClick(String op) {
+        vibrate();
         if (currentExpression.isEmpty()) return;
         
         if (!lastOperator.isEmpty()) {
@@ -110,6 +167,7 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void onScientificClick(String op) {
+        vibrate();
         String input = currentExpression.isEmpty() ? resultDisplay.getText().toString() : currentExpression;
         if (input.isEmpty() || input.equals("0")) return;
 
@@ -138,13 +196,91 @@ public class MainActivity extends AppCompatActivity {
                 result = val * val;
                 expr = fmt(val) + "²";
                 break;
+            case "sin":
+                result = Math.sin(Math.toRadians(val));
+                expr = "sin(" + fmt(val) + "°)";
+                break;
+            case "cos":
+                result = Math.cos(Math.toRadians(val));
+                expr = "cos(" + fmt(val) + "°)";
+                break;
+            case "tan":
+                result = Math.tan(Math.toRadians(val));
+                expr = "tan(" + fmt(val) + "°)";
+                break;
+            case "log":
+                if (val <= 0) {
+                    showError("Invalid log input");
+                    return;
+                }
+                result = Math.log10(val);
+                expr = "log(" + fmt(val) + ")";
+                break;
             default: return;
         }
 
         displayFinalResult(expr, result);
     }
 
+    private void onBackspaceClick() {
+        vibrate();
+        if (currentExpression.length() > 0) {
+            currentExpression = currentExpression.substring(0, currentExpression.length() - 1);
+            if (currentExpression.isEmpty()) {
+                expressionText.setText("");
+            } else {
+                expressionText.setText(currentExpression);
+            }
+        }
+    }
+
+    private void copyToClipboard() {
+        vibrate();
+        String text = resultDisplay.getText().toString();
+        ClipboardManager clipboard = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
+        ClipData clip = ClipData.newPlainText("Calculator Result", text);
+        clipboard.setPrimaryClip(clip);
+        Toast.makeText(this, "Copied to clipboard", Toast.LENGTH_SHORT).show();
+    }
+
+    private void vibrate() {
+        resultDisplay.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
+    }
+
+    private void startVoiceInput() {
+        vibrate();
+        Intent intent = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
+        intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
+        intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE, Locale.getDefault());
+        intent.putExtra(RecognizerIntent.EXTRA_PROMPT, "Say something like '25 plus 40'");
+        try {
+            voiceLauncher.launch(intent);
+        } catch (Exception e) {
+            Toast.makeText(this, "Voice input not supported", Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    private void processVoiceInput(String query) {
+        query = query.toLowerCase()
+                .replace("plus", "+")
+                .replace("minus", "-")
+                .replace("multiplied by", "*")
+                .replace("times", "*")
+                .replace("divided by", "/")
+                .replace("divide by", "/")
+                .replace("x", "*");
+        
+        // Remove spaces and keep only numbers and operators
+        String cleaned = query.replaceAll("\\s+", "");
+        currentExpression = cleaned;
+        expressionText.setText(currentExpression);
+        
+        // If it looks like a complete expression, maybe calculate it?
+        // For now just let the user see it and press equals.
+    }
+
     private void calculateResult() {
+        vibrate();
         if (Double.isNaN(firstOperand) || lastOperator.isEmpty() || currentExpression.isEmpty()) return;
 
         double secondOperand = Double.parseDouble(currentExpression);
@@ -218,6 +354,7 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void clearAll() {
+        vibrate();
         currentExpression = "";
         lastOperator = "";
         firstOperand = Double.NaN;
